@@ -1,0 +1,613 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized cooperative administrator or board secretary.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "pengurus"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "createdAt"]
+    },
+    "CooperativeSettings": {
+      "title": "CooperativeSettings",
+      "description": "Official letterhead and leadership profile for Koperasi Konsumen Serba Usaha Pacitan.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "legalNumber": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ketuaName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sekretarisName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pengawasName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "address", "ownerId", "updatedAt"]
+    },
+    "MailAgenda": {
+      "title": "MailAgenda",
+      "description": "Incoming and outgoing mail agenda entry (Surat Masuk & Surat Keluar).",
+      "type": "object",
+      "properties": {
+        "direction": {
+          "type": "string",
+          "enum": ["masuk", "keluar"]
+        },
+        "agendaNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "letterNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "letterDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "agendaDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "senderOrRecipient": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Umum", "Undangan", "Keuangan", "Keanggotaan", "Pemerintah/Dinas", "Kemitraan", "Lainnya"]
+        },
+        "disposition": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Baru", "Diproses", "Selesai", "Diarsipkan"]
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "direction",
+        "agendaNumber",
+        "letterNumber",
+        "letterDate",
+        "agendaDate",
+        "senderOrRecipient",
+        "subject",
+        "category",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MeetingMinutes": {
+      "title": "MeetingMinutes",
+      "description": "Meeting minutes for Pengurus, Pengawas, Karyawan, RK & RAPB, RAT, RALB, and Rapat Anggota.",
+      "type": "object",
+      "properties": {
+        "meetingType": {
+          "type": "string",
+          "enum": [
+            "Rapat Pengurus",
+            "Rapat Pengawas",
+            "Rapat Karyawan",
+            "Rapat Gabungan (Pengurus, Pengawas & Karyawan)",
+            "Rapat RK & RAPB",
+            "RAT",
+            "RALB",
+            "Rapat Anggota"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "minutesNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "meetingDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "endTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "chairperson": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "notetaker": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "attendeesCount": {
+          "type": "number"
+        },
+        "quorumTotal": {
+          "type": "number"
+        },
+        "attendeesSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "agendaItems": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "discussionSummary": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "decisions": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "budgetWorkPlanSummary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Draf", "Disahkan"]
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "meetingType",
+        "title",
+        "minutesNumber",
+        "meetingDate",
+        "location",
+        "chairperson",
+        "notetaker",
+        "attendeesCount",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MeetingAttachment": {
+      "title": "MeetingAttachment",
+      "description": "Uploaded photo or document file attached to a meeting minute.",
+      "type": "object",
+      "properties": {
+        "meetingId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["photo", "file"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "size": {
+          "type": "number"
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "meetingId",
+        "kind",
+        "name",
+        "mimeType",
+        "size",
+        "url",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "MeetingSchedule": {
+      "title": "MeetingSchedule",
+      "description": "Routine and assembly meeting schedule (Rapat Rutin, RK & RAPB, RAT, RALB, Rapat Anggota).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "meetingType": {
+          "type": "string",
+          "enum": [
+            "Rapat Pengurus",
+            "Rapat Pengawas",
+            "Rapat Karyawan",
+            "Rapat Gabungan (Pengurus, Pengawas & Karyawan)",
+            "Rapat RK & RAPB",
+            "RAT",
+            "RALB",
+            "Rapat Anggota"
+          ]
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["Mingguan", "Bulanan", "Triwulanan", "Semesteran", "Tahunan", "Insidental"]
+        },
+        "scheduledDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "endTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "participants": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "agenda": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "picName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Terjadwal", "Berlangsung", "Selesai", "Ditunda"]
+        },
+        "linkedMinutesId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "meetingType",
+        "frequency",
+        "scheduledDate",
+        "location",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SpecialNote": {
+      "title": "SpecialNote",
+      "description": "Special administrative notes (Catatan Khusus) for Koperasi Konsumen Serba Usaha Pacitan.",
+      "type": "object",
+      "properties": {
+        "noteDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "noteDate",
+        "title",
+        "content",
+        "authorName",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CooperativeDocument": {
+      "title": "CooperativeDocument",
+      "description": "Official cooperative archive documents across AD ART, Peraturan Khusus, SOP, SK, Perjanjian Kerja, Data Umum, Materi Presentasi, Data RAT, Data RK RAPB, Data Rapat Pengurus / Pengawas, Rapat Anggota, Rekruitmen Karyawan, and Data Karyawan.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "AD ART",
+            "Peraturan Khusus",
+            "SOP",
+            "SK",
+            "Perjanjian Kerja",
+            "Data Umum",
+            "Materi Presentasi",
+            "Data RAT",
+            "Data RK RAPB",
+            "Data Rapat Pengurus / Pengawas",
+            "Rapat Anggota",
+            "Rekruitmen Karyawan",
+            "Data Karyawan"
+          ]
+        },
+        "docYear": {
+          "type": "number",
+          "description": "Fiscal or archive year selected when uploading the document."
+        },
+        "docNumber": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "jobType": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Job position or recruitment role category."
+        },
+        "folderName": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Folder path automatically created when uploading a folder of documents."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "docDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 20
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "fileSize": {
+          "type": "number"
+        },
+        "fileUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "category",
+        "title",
+        "docDate",
+        "fileName",
+        "mimeType",
+        "fileSize",
+        "fileUrl",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized cooperative administrators."
+    },
+    "/cooperative_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CooperativeSettings" },
+      "description": "Official letterhead and cooperative profile."
+    },
+    "/mail_agenda/{mailId}": {
+      "schema": { "$ref": "#/entities/MailAgenda" },
+      "description": "Incoming and outgoing mail agenda records."
+    },
+    "/meeting_minutes/{meetingId}": {
+      "schema": { "$ref": "#/entities/MeetingMinutes" },
+      "description": "Meeting minutes across Pengurus, Pengawas, Karyawan, RK & RAPB, RAT, RALB, and Rapat Anggota."
+    },
+    "/meeting_minutes/{meetingId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/MeetingAttachment" },
+      "description": "Photos and document files attached to meeting minutes."
+    },
+    "/meeting_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/MeetingSchedule" },
+      "description": "Routine meeting schedules and cooperative assembly calendars."
+    },
+    "/special_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/SpecialNote" },
+      "description": "Special administrative notes (Catatan Khusus)."
+    },
+    "/cooperative_documents/{docId}": {
+      "schema": { "$ref": "#/entities/CooperativeDocument" },
+      "description": "Uploaded documents by year across AD ART, Peraturan Khusus, SOP, SK, Perjanjian Kerja, Data Umum, Materi Presentasi, Data RAT, Data RK RAPB, Data Rapat Pengurus / Pengawas, Rapat Anggota, Rekruitmen Karyawan, and Data Karyawan."
+    }
+  }
+}

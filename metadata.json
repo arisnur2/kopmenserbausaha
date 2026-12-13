@@ -1,0 +1,6 @@
+{
+  "name": "Koperasi Konsumen Serba Usaha Pacitan",
+  "description": "Aplikasi administrasi persuratan, notulen rapat pengurus/pengawas/karyawan, jadwal rapat rutin, RK & RAPB, RAT, RALB, dan Rapat Anggota Koperasi Konsumen Serba Usaha Pacitan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

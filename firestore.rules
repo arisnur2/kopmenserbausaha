@@ -1,0 +1,421 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'arisnurhidayanto@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwnerOfExisting() {
+      return isVerified() && existing().ownerId == request.auth.uid;
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() <= 20 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'pengurus'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCooperativeSettings(data) {
+      return data.keys().hasAll(['name', 'address', 'ownerId', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'name', 'legalNumber', 'address', 'phone', 'email',
+          'ketuaName', 'sekretarisName', 'pengawasName', 'ownerId', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 160 &&
+        data.address is string && data.address.size() <= 250 &&
+        (!('legalNumber' in data) || (data.legalNumber is string && data.legalNumber.size() <= 120)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 50)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        (!('ketuaName' in data) || (data.ketuaName is string && data.ketuaName.size() <= 120)) &&
+        (!('sekretarisName' in data) || (data.sekretarisName is string && data.sekretarisName.size() <= 120)) &&
+        (!('pengawasName' in data) || (data.pengawasName is string && data.pengawasName.size() <= 120)) &&
+        isValidId(data.ownerId) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMailAgenda(data) {
+      return data.keys().hasAll([
+          'direction', 'agendaNumber', 'letterNumber', 'letterDate', 'agendaDate',
+          'senderOrRecipient', 'subject', 'category', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'direction', 'agendaNumber', 'letterNumber', 'letterDate', 'agendaDate',
+          'senderOrRecipient', 'subject', 'category', 'disposition', 'status',
+          'attachmentUrl', 'attachmentName', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.direction in ['masuk', 'keluar'] &&
+        data.agendaNumber is string && data.agendaNumber.size() >= 1 && data.agendaNumber.size() <= 40 &&
+        data.letterNumber is string && data.letterNumber.size() >= 1 && data.letterNumber.size() <= 80 &&
+        isDateString(data.letterDate) &&
+        isDateString(data.agendaDate) &&
+        data.senderOrRecipient is string && data.senderOrRecipient.size() >= 1 && data.senderOrRecipient.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 240 &&
+        data.category in ['Umum', 'Undangan', 'Keuangan', 'Keanggotaan', 'Pemerintah/Dinas', 'Kemitraan', 'Lainnya'] &&
+        (!('disposition' in data) || (data.disposition is string && data.disposition.size() <= 500)) &&
+        data.status in ['Baru', 'Diproses', 'Selesai', 'Diarsipkan'] &&
+        (!('attachmentUrl' in data) || (data.attachmentUrl is string && data.attachmentUrl.size() <= 400)) &&
+        (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160)) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMeetingMinutes(data) {
+      return data.keys().hasAll([
+          'meetingType', 'title', 'minutesNumber', 'meetingDate', 'location',
+          'chairperson', 'notetaker', 'attendeesCount', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'meetingType', 'title', 'minutesNumber', 'meetingDate', 'startTime', 'endTime',
+          'location', 'chairperson', 'notetaker', 'attendeesCount', 'quorumTotal',
+          'attendeesSummary', 'agendaItems', 'discussionSummary', 'decisions',
+          'budgetWorkPlanSummary', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.meetingType in [
+          'Rapat Pengurus',
+          'Rapat Pengawas',
+          'Rapat Karyawan',
+          'Rapat Gabungan (Pengurus, Pengawas & Karyawan)',
+          'Rapat RK & RAPB',
+          'RAT',
+          'RALB',
+          'Rapat Anggota'
+        ] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.minutesNumber is string && data.minutesNumber.size() >= 1 && data.minutesNumber.size() <= 60 &&
+        isDateString(data.meetingDate) &&
+        (!('startTime' in data) || (data.startTime is string && data.startTime.size() <= 10)) &&
+        (!('endTime' in data) || (data.endTime is string && data.endTime.size() <= 10)) &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 160 &&
+        data.chairperson is string && data.chairperson.size() >= 1 && data.chairperson.size() <= 120 &&
+        data.notetaker is string && data.notetaker.size() >= 1 && data.notetaker.size() <= 120 &&
+        data.attendeesCount is number && data.attendeesCount >= 0 && data.attendeesCount <= 100000 &&
+        (!('quorumTotal' in data) || (data.quorumTotal is number && data.quorumTotal >= 0 && data.quorumTotal <= 100000)) &&
+        (!('attendeesSummary' in data) || (data.attendeesSummary is string && data.attendeesSummary.size() <= 1000)) &&
+        (!('agendaItems' in data) || (data.agendaItems is string && data.agendaItems.size() <= 2000)) &&
+        (!('discussionSummary' in data) || (data.discussionSummary is string && data.discussionSummary.size() <= 6000)) &&
+        (!('decisions' in data) || (data.decisions is string && data.decisions.size() <= 4000)) &&
+        (!('budgetWorkPlanSummary' in data) || (data.budgetWorkPlanSummary is string && data.budgetWorkPlanSummary.size() <= 2000)) &&
+        data.status in ['Draf', 'Disahkan'] &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMeetingAttachment(data, parentMeetingId) {
+      return data.keys().hasAll(['meetingId', 'kind', 'name', 'mimeType', 'size', 'url', 'ownerId', 'createdAt']) &&
+        data.keys().hasOnly(['meetingId', 'kind', 'name', 'mimeType', 'size', 'url', 'caption', 'ownerId', 'createdAt']) &&
+        data.meetingId == parentMeetingId &&
+        data.kind in ['photo', 'file'] &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.size is number && data.size >= 0 && data.size <= 25000000 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 400 &&
+        (!('caption' in data) || (data.caption is string && data.caption.size() <= 200)) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMeetingSchedule(data) {
+      return data.keys().hasAll([
+          'title', 'meetingType', 'frequency', 'scheduledDate', 'location',
+          'status', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'meetingType', 'frequency', 'scheduledDate', 'startTime', 'endTime',
+          'location', 'participants', 'agenda', 'picName', 'status', 'linkedMinutesId',
+          'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.meetingType in [
+          'Rapat Pengurus',
+          'Rapat Pengawas',
+          'Rapat Karyawan',
+          'Rapat Gabungan (Pengurus, Pengawas & Karyawan)',
+          'Rapat RK & RAPB',
+          'RAT',
+          'RALB',
+          'Rapat Anggota'
+        ] &&
+        data.frequency in ['Mingguan', 'Bulanan', 'Triwulanan', 'Semesteran', 'Tahunan', 'Insidental'] &&
+        isDateString(data.scheduledDate) &&
+        (!('startTime' in data) || (data.startTime is string && data.startTime.size() <= 10)) &&
+        (!('endTime' in data) || (data.endTime is string && data.endTime.size() <= 10)) &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 160 &&
+        (!('participants' in data) || (data.participants is string && data.participants.size() <= 240)) &&
+        (!('agenda' in data) || (data.agenda is string && data.agenda.size() <= 1500)) &&
+        (!('picName' in data) || (data.picName is string && data.picName.size() <= 120)) &&
+        data.status in ['Terjadwal', 'Berlangsung', 'Selesai', 'Ditunda'] &&
+        (!('linkedMinutesId' in data) || (data.linkedMinutesId is string && data.linkedMinutesId.size() <= 128)) &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpecialNote(data) {
+      return data.keys().hasAll([
+          'noteDate', 'title', 'content', 'authorName', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'noteDate', 'title', 'content', 'authorName', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        isDateString(data.noteDate) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 6000 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCooperativeDocument(data) {
+      return data.keys().hasAll([
+          'category', 'title', 'docDate', 'fileName', 'mimeType', 'fileSize', 'fileUrl', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'category', 'docYear', 'docNumber', 'jobType', 'folderName', 'title', 'docDate', 'description',
+          'fileName', 'mimeType', 'fileSize', 'fileUrl', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.category in [
+          'AD ART',
+          'Peraturan Khusus',
+          'SOP',
+          'SK',
+          'Perjanjian Kerja',
+          'Data Umum',
+          'Materi Presentasi',
+          'Data RAT',
+          'Data RK RAPB',
+          'Data Rapat Pengurus / Pengawas',
+          'Rapat Anggota',
+          'Rekruitmen Karyawan',
+          'Data Karyawan'
+        ] &&
+        (!('docYear' in data) || (data.docYear is number && data.docYear >= 1950 && data.docYear <= 2100)) &&
+        (!('docNumber' in data) || (data.docNumber is string && data.docNumber.size() <= 80)) &&
+        (!('jobType' in data) || (data.jobType is string && data.jobType.size() <= 100)) &&
+        (!('folderName' in data) || (data.folderName is string && data.folderName.size() <= 160)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isDateString(data.docDate) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1500)) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 25000000 &&
+        data.fileUrl is string && data.fileUrl.size() >= 1 && data.fileUrl.size() <= 400 &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins (Only verified admins can list/read/write; self-read allowed)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerified() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Cooperative Settings (Letterhead & Leadership Info)
+    match /cooperative_settings/{settingId} {
+      allow get: if isValidId(settingId) && (isAdmin() || isOwnerOfExisting());
+      allow list: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isValidId(settingId) && isVerified() &&
+        isValidCooperativeSettings(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isVerified() &&
+        isValidCooperativeSettings(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isOwnerOfExisting()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'legalNumber', 'address', 'phone', 'email',
+          'ketuaName', 'sekretarisName', 'pengawasName', 'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Mail Agenda (Surat Masuk & Surat Keluar)
+    match /mail_agenda/{mailId} {
+      allow get: if isValidId(mailId) && (isAdmin() || isOwnerOfExisting());
+      allow list: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isValidId(mailId) && isVerified() &&
+        isValidMailAgenda(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(mailId) && isVerified() &&
+        isValidMailAgenda(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwnerOfExisting() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'direction', 'agendaNumber', 'letterNumber', 'letterDate', 'agendaDate',
+            'senderOrRecipient', 'subject', 'category', 'disposition', 'status',
+            'attachmentUrl', 'attachmentName', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(mailId) && (isAdmin() || isOwnerOfExisting());
+    }
+
+    // Meeting Minutes (Notulen Rapat & Rapat Anggota / RAT / RALB / RK & RAPB)
+    match /meeting_minutes/{meetingId} {
+      allow get: if isValidId(meetingId) && (isAdmin() || isOwnerOfExisting());
+      allow list: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isValidId(meetingId) && isVerified() &&
+        isValidMeetingMinutes(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(meetingId) && isVerified() &&
+        isValidMeetingMinutes(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwnerOfExisting() && existing().status != 'Disahkan' && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'meetingType', 'title', 'minutesNumber', 'meetingDate', 'startTime', 'endTime',
+              'location', 'chairperson', 'notetaker', 'attendeesCount', 'quorumTotal',
+              'attendeesSummary', 'agendaItems', 'discussionSummary', 'decisions',
+              'budgetWorkPlanSummary', 'status', 'updatedAt'
+            ])
+          ))
+        );
+      allow delete: if isValidId(meetingId) && (isAdmin() || (isOwnerOfExisting() && existing().status != 'Disahkan'));
+
+      // Attachments subcollection (Photos & Files)
+      match /attachments/{attachmentId} {
+        allow get: if isValidId(meetingId) && isValidId(attachmentId) && (isAdmin() || isOwnerOfExisting());
+        allow list: if isValidId(meetingId) && isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+        allow create: if isValidId(meetingId) && isValidId(attachmentId) && isVerified() &&
+          isValidMeetingAttachment(incoming(), meetingId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/meeting_minutes/$(meetingId)) && (
+            isAdmin() ||
+            get(/databases/$(database)/documents/meeting_minutes/$(meetingId)).data.ownerId == request.auth.uid
+          );
+        allow update: if isValidId(meetingId) && isValidId(attachmentId) && isVerified() &&
+          isValidMeetingAttachment(incoming(), meetingId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          (isAdmin() || isOwnerOfExisting()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'name']);
+        allow delete: if isValidId(meetingId) && isValidId(attachmentId) && (isAdmin() || isOwnerOfExisting());
+      }
+    }
+
+    // Meeting Schedules (Jadwal Rapat Rutin, RK & RAPB, RAT, RALB, Rapat Anggota)
+    match /meeting_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && (isAdmin() || isOwnerOfExisting());
+      allow list: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isValidId(scheduleId) && isVerified() &&
+        isValidMeetingSchedule(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId) && isVerified() &&
+        isValidMeetingSchedule(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwnerOfExisting() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'meetingType', 'frequency', 'scheduledDate', 'startTime', 'endTime',
+            'location', 'participants', 'agenda', 'picName', 'status', 'linkedMinutesId', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(scheduleId) && (isAdmin() || isOwnerOfExisting());
+    }
+
+    // Special Notes (Catatan Khusus)
+    match /special_notes/{noteId} {
+      allow get: if isValidId(noteId) && (isAdmin() || isOwnerOfExisting());
+      allow list: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isValidId(noteId) && isVerified() &&
+        isValidSpecialNote(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId) && isVerified() &&
+        isValidSpecialNote(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwnerOfExisting() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'noteDate', 'title', 'content', 'authorName', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(noteId) && (isAdmin() || isOwnerOfExisting());
+    }
+
+    // Cooperative Documents (Items 1-13 across organization, annual meeting, recruitment, and employee archives)
+    match /cooperative_documents/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || isOwnerOfExisting());
+      allow list: if isVerified() && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow create: if isValidId(docId) && isVerified() &&
+        isValidCooperativeDocument(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && isVerified() &&
+        isValidCooperativeDocument(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwnerOfExisting() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'docYear', 'docNumber', 'jobType', 'folderName', 'title', 'docDate', 'description',
+            'fileName', 'mimeType', 'fileSize', 'fileUrl', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(docId) && (isAdmin() || isOwnerOfExisting());
+    }
+  }
+}
