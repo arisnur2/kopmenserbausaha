@@ -211,6 +211,67 @@ export function createLocalNodeStore(): DataStoreAdapter {
       writeJsonAtomic(PORTAL_DATA_PATH, data);
     },
 
+    async importPortalData(payload): Promise<{
+      settings: boolean;
+      records: number;
+      attachments: number;
+    }> {
+      const data = readPortalDataFile();
+      let importedSettings = false;
+      if (
+        payload.settings &&
+        typeof payload.settings === 'object' &&
+        typeof payload.settings.name === 'string'
+      ) {
+        data.settings = payload.settings;
+        importedSettings = true;
+      }
+
+      let records = 0;
+      const cols: PortalCollectionName[] = [
+        'mail_agenda',
+        'meeting_minutes',
+        'meeting_schedules',
+        'special_notes',
+        'cooperative_documents',
+      ];
+      for (const col of cols) {
+        const group = (payload as Record<string, unknown>)[col];
+        if (!group || typeof group !== 'object') continue;
+        const entries: [string, Record<string, unknown>][] = Array.isArray(group)
+          ? group
+              .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+              .map((r) => [String(r.id || ''), r])
+          : Object.entries(group as Record<string, Record<string, unknown>>);
+        for (const [keyId, row] of entries) {
+          const id = String(row?.id || keyId || '').trim();
+          if (/^[a-zA-Z0-9_-]{1,128}$/.test(id)) {
+            data[col][id] = { ...row, id };
+            records += 1;
+          }
+        }
+      }
+
+      let attachments = 0;
+      if (payload.attachments && typeof payload.attachments === 'object') {
+        for (const [meetingId, attMap] of Object.entries(payload.attachments)) {
+          if (!/^[a-zA-Z0-9_-]{1,128}$/.test(meetingId)) continue;
+          if (!attMap || typeof attMap !== 'object') continue;
+          if (!data.attachments[meetingId]) data.attachments[meetingId] = {};
+          for (const [keyAttId, att] of Object.entries(attMap)) {
+            const attId = String(att?.id || keyAttId || '').trim();
+            if (/^[a-zA-Z0-9_-]{1,128}$/.test(attId)) {
+              data.attachments[meetingId][attId] = { ...att, id: attId, meetingId };
+              attachments += 1;
+            }
+          }
+        }
+      }
+
+      writeJsonAtomic(PORTAL_DATA_PATH, data);
+      return { settings: importedSettings, records, attachments };
+    },
+
     async saveUploadChunk(
       uploadId: string,
       chunkIndex: number,

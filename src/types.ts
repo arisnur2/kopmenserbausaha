@@ -116,8 +116,13 @@ export interface CooperativeSettings {
   phone?: string;
   email?: string;
   ketuaName?: string;
+  ketua2Name?: string;
   sekretarisName?: string;
+  bendaharaName?: string;
+  anggotaPengurusName?: string;
   pengawasName?: string;
+  anggotaPengawas1Name?: string;
+  anggotaPengawas2Name?: string;
   ownerId: string;
   updatedAt?: unknown;
 }

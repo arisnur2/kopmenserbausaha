@@ -78,6 +78,11 @@ export interface DataStoreAdapter {
     meeting_minutes?: Record<string, unknown>[];
     meeting_schedules?: Record<string, unknown>[];
   }): Promise<void>;
+  importPortalData(payload: Partial<PortalDataStore>): Promise<{
+    settings: boolean;
+    records: number;
+    attachments: number;
+  }>;
   saveUploadChunk(uploadId: string, chunkIndex: number, dataBase64: string): Promise<void>;
   assembleUploadChunks(uploadId: string, totalChunks: number): Promise<Uint8Array>;
   saveUploadedFile(file: UploadedFilePayload): Promise<void>;

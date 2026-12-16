@@ -21,11 +21,23 @@ CREATE TABLE IF NOT EXISTS public.cooperative_settings (
   phone TEXT,
   email TEXT,
   ketua_name TEXT,
+  ketua2_name TEXT,
   sekretaris_name TEXT,
+  bendahara_name TEXT,
+  anggota_pengurus_name TEXT,
   pengawas_name TEXT,
+  anggota_pengawas1_name TEXT,
+  anggota_pengawas2_name TEXT,
   owner_id TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.cooperative_settings
+  ADD COLUMN IF NOT EXISTS ketua2_name TEXT,
+  ADD COLUMN IF NOT EXISTS bendahara_name TEXT,
+  ADD COLUMN IF NOT EXISTS anggota_pengurus_name TEXT,
+  ADD COLUMN IF NOT EXISTS anggota_pengawas1_name TEXT,
+  ADD COLUMN IF NOT EXISTS anggota_pengawas2_name TEXT;
 
 -- 3. Koleksi Data Koperasi (Agenda Surat, Notulen, Jadwal, Catatan Khusus, Dokumen 1-13)
 CREATE TABLE IF NOT EXISTS public.cooperative_records (

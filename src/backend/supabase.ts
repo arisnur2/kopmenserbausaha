@@ -172,6 +172,20 @@ function parseSupabaseError(
   }
 
   if (
+    pgCode === 'PGRST204' ||
+    pgCode === '42703' ||
+    (combined.includes('could not find the') && combined.includes('column')) ||
+    (combined.includes('column') && combined.includes('does not exist'))
+  ) {
+    return new SupabaseError(
+      503,
+      'SUPABASE_SCHEMA_MISSING',
+      'Kolom baru pada tabel cooperative_settings Supabase belum tersedia. Jalankan ulang isi file supabase/schema.sql di SQL Editor Supabase terlebih dahulu.',
+      rawMsg
+    );
+  }
+
+  if (
     pgCode === '42P01' ||
     pgCode === 'PGRST205' ||
     combined.includes('does not exist') ||
@@ -437,8 +451,13 @@ export function createSupabaseStore(env: BackendEnv): DataStoreAdapter {
             phone: string | null;
             email: string | null;
             ketua_name: string | null;
+            ketua2_name: string | null;
             sekretaris_name: string | null;
+            bendahara_name: string | null;
+            anggota_pengurus_name: string | null;
             pengawas_name: string | null;
+            anggota_pengawas1_name: string | null;
+            anggota_pengawas2_name: string | null;
             owner_id: string;
             updated_at: string;
           }[]
@@ -483,8 +502,13 @@ export function createSupabaseStore(env: BackendEnv): DataStoreAdapter {
           phone: s.phone || undefined,
           email: s.email || undefined,
           ketuaName: s.ketua_name || undefined,
+          ketua2Name: s.ketua2_name || undefined,
           sekretarisName: s.sekretaris_name || undefined,
+          bendaharaName: s.bendahara_name || undefined,
+          anggotaPengurusName: s.anggota_pengurus_name || undefined,
           pengawasName: s.pengawas_name || undefined,
+          anggotaPengawas1Name: s.anggota_pengawas1_name || undefined,
+          anggotaPengawas2Name: s.anggota_pengawas2_name || undefined,
           ownerId: s.owner_id || '',
           updatedAt: s.updated_at,
         };
@@ -533,8 +557,19 @@ export function createSupabaseStore(env: BackendEnv): DataStoreAdapter {
             phone: settings.phone ? String(settings.phone) : null,
             email: settings.email ? String(settings.email) : null,
             ketua_name: settings.ketuaName ? String(settings.ketuaName) : null,
+            ketua2_name: settings.ketua2Name ? String(settings.ketua2Name) : null,
             sekretaris_name: settings.sekretarisName ? String(settings.sekretarisName) : null,
+            bendahara_name: settings.bendaharaName ? String(settings.bendaharaName) : null,
+            anggota_pengurus_name: settings.anggotaPengurusName
+              ? String(settings.anggotaPengurusName)
+              : null,
             pengawas_name: settings.pengawasName ? String(settings.pengawasName) : null,
+            anggota_pengawas1_name: settings.anggotaPengawas1Name
+              ? String(settings.anggotaPengawas1Name)
+              : null,
+            anggota_pengawas2_name: settings.anggotaPengawas2Name
+              ? String(settings.anggotaPengawas2Name)
+              : null,
             owner_id: String(settings.ownerId || ''),
             updated_at: updatedAt,
           }),
@@ -706,6 +741,193 @@ export function createSupabaseStore(env: BackendEnv): DataStoreAdapter {
         },
         'mengisi contoh data koperasi'
       );
+    },
+
+    async importPortalData(payload: Partial<PortalDataStore>): Promise<{
+      settings: boolean;
+      records: number;
+      attachments: number;
+    }> {
+      const nowIso = new Date().toISOString();
+      const normalizeIso = (val: unknown, fallback: string): string => {
+        if (typeof val === 'string' && !Number.isNaN(Date.parse(val))) {
+          return new Date(val).toISOString();
+        }
+        if (val && typeof val === 'object') {
+          const ts = val as { seconds?: number; _seconds?: number };
+          const sec = typeof ts.seconds === 'number' ? ts.seconds : ts._seconds;
+          if (typeof sec === 'number' && Number.isFinite(sec)) {
+            return new Date(sec * 1000).toISOString();
+          }
+        }
+        return fallback;
+      };
+
+      let importedSettings = false;
+      if (
+        payload.settings &&
+        typeof payload.settings === 'object' &&
+        typeof payload.settings.name === 'string' &&
+        payload.settings.name.trim()
+      ) {
+        const s = payload.settings;
+        await restJson(
+          'cooperative_settings?on_conflict=id',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates,return=minimal',
+            },
+            body: JSON.stringify({
+              id: String(s.id || 'default_pacitan'),
+              name: String(s.name),
+              legal_number: s.legalNumber ? String(s.legalNumber) : null,
+              address: String(s.address || '-'),
+              phone: s.phone ? String(s.phone) : null,
+              email: s.email ? String(s.email) : null,
+              ketua_name: s.ketuaName ? String(s.ketuaName) : null,
+              ketua2_name: s.ketua2Name ? String(s.ketua2Name) : null,
+              sekretaris_name: s.sekretarisName ? String(s.sekretarisName) : null,
+              bendahara_name: s.bendaharaName ? String(s.bendaharaName) : null,
+              anggota_pengurus_name: s.anggotaPengurusName
+                ? String(s.anggotaPengurusName)
+                : null,
+              pengawas_name: s.pengawasName ? String(s.pengawasName) : null,
+              anggota_pengawas1_name: s.anggotaPengawas1Name
+                ? String(s.anggotaPengawas1Name)
+                : null,
+              anggota_pengawas2_name: s.anggotaPengawas2Name
+                ? String(s.anggotaPengawas2Name)
+                : null,
+              owner_id: String(s.ownerId || ''),
+              updated_at: normalizeIso(s.updatedAt, nowIso),
+            }),
+          },
+          'mengimpor profil koperasi'
+        );
+        importedSettings = true;
+      }
+
+      const collections: PortalCollectionName[] = [
+        'mail_agenda',
+        'meeting_minutes',
+        'meeting_schedules',
+        'special_notes',
+        'cooperative_documents',
+      ];
+
+      const recordRows: {
+        collection_name: PortalCollectionName;
+        id: string;
+        data: Record<string, unknown>;
+        owner_id: string;
+        created_at: string;
+        updated_at: string;
+      }[] = [];
+
+      for (const col of collections) {
+        const rawGroup = (payload as Record<string, unknown>)[col];
+        if (!rawGroup || typeof rawGroup !== 'object') continue;
+        const entries: [string, Record<string, unknown>][] = Array.isArray(rawGroup)
+          ? rawGroup
+              .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+              .map((r) => [String(r.id || ''), r])
+          : Object.entries(rawGroup as Record<string, Record<string, unknown>>);
+
+        for (const [keyId, row] of entries) {
+          if (!row || typeof row !== 'object') continue;
+          const id = String(row.id || keyId || '').trim();
+          if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) continue;
+          const createdAt = normalizeIso(row.createdAt, nowIso);
+          const updatedAt = normalizeIso(row.updatedAt, nowIso);
+          const normalizedRow = {
+            ...row,
+            id,
+            createdAt,
+            updatedAt,
+          };
+          recordRows.push({
+            collection_name: col,
+            id,
+            data: normalizedRow,
+            owner_id: String(row.ownerId || ''),
+            created_at: createdAt,
+            updated_at: updatedAt,
+          });
+        }
+      }
+
+      for (let i = 0; i < recordRows.length; i += 100) {
+        const chunk = recordRows.slice(i, i + 100);
+        await restJson(
+          'cooperative_records?on_conflict=collection_name,id',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates,return=minimal',
+            },
+            body: JSON.stringify(chunk),
+          },
+          'mengimpor arsip data koperasi'
+        );
+      }
+
+      const attachmentRows: {
+        id: string;
+        meeting_id: string;
+        data: Record<string, unknown>;
+        owner_id: string;
+        created_at: string;
+      }[] = [];
+
+      if (payload.attachments && typeof payload.attachments === 'object') {
+        for (const [meetingId, attMap] of Object.entries(payload.attachments)) {
+          if (!/^[a-zA-Z0-9_-]{1,128}$/.test(meetingId)) continue;
+          if (!attMap || typeof attMap !== 'object') continue;
+          for (const [keyAttId, att] of Object.entries(attMap)) {
+            if (!att || typeof att !== 'object') continue;
+            const attId = String(att.id || keyAttId || '').trim();
+            if (!/^[a-zA-Z0-9_-]{1,128}$/.test(attId)) continue;
+            const createdAt = normalizeIso(att.createdAt, nowIso);
+            attachmentRows.push({
+              id: attId,
+              meeting_id: meetingId,
+              data: {
+                ...att,
+                id: attId,
+                meetingId,
+                createdAt,
+              },
+              owner_id: String(att.ownerId || ''),
+              created_at: createdAt,
+            });
+          }
+        }
+      }
+
+      for (let i = 0; i < attachmentRows.length; i += 100) {
+        const chunk = attachmentRows.slice(i, i + 100);
+        await restJson(
+          'meeting_attachments?on_conflict=id',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates,return=minimal',
+            },
+            body: JSON.stringify(chunk),
+          },
+          'mengimpor lampiran rapat'
+        );
+      }
+
+      return {
+        settings: importedSettings,
+        records: recordRows.length,
+        attachments: attachmentRows.length,
+      };
     },
 
     async saveUploadChunk(

@@ -878,6 +878,25 @@ export async function handleApiRequest(
       return jsonResponse({ seeded: true });
     }
 
+    if (method === 'POST' && pathname === '/api/portal/import') {
+      const caller = await authenticateRequest(request, env, store);
+      if (!caller) {
+        return jsonResponse({ error: 'Otorisasi Admin diperlukan.' }, 401);
+      }
+      if (!caller.isAdmin) {
+        return jsonResponse(
+          { error: 'Hanya akun Admin Koperasi yang berhak mengimpor cadangan data.' },
+          403
+        );
+      }
+      const body = await readJsonBody<Record<string, unknown>>(request, 15 * 1024 * 1024);
+      if (!body || typeof body !== 'object') {
+        return jsonResponse({ error: 'Format file cadangan JSON tidak valid.' }, 400);
+      }
+      const result = await store.importPortalData(body);
+      return jsonResponse({ ok: true, imported: result });
+    }
+
     // --- File Uploads (Chunked JSON & Raw Binary) ---
     if (method === 'POST' && pathname === '/api/uploads/json') {
       const caller = await authenticateRequest(request, env, store);

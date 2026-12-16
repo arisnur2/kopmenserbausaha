@@ -1,7 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Eye, EyeOff, KeyRound, Lock, Save } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Database, Download, Eye, EyeOff, KeyRound, Lock, Save, Upload } from 'lucide-react';
 import { CooperativeSettings } from '../types';
-import { saveCooperativeSettings } from '../services/cooperativeService';
+import {
+  DEFAULT_SETTINGS,
+  exportPortalBackup,
+  importPortalBackup,
+  saveCooperativeSettings,
+} from '../services/cooperativeService';
 import { getAuthHeaders, PortalSessionInfo, setPortalSession } from '../services/portalSession';
 import { KopSuratHeader } from './KopSuratHeader';
 
@@ -26,10 +31,22 @@ export function ProfileSettingsView({
   const [phone, setPhone] = useState(settings.phone || '');
   const [email, setEmail] = useState(settings.email || '');
   const [ketuaName, setKetuaName] = useState(settings.ketuaName || '');
+  const [ketua2Name, setKetua2Name] = useState(settings.ketua2Name || '');
   const [sekretarisName, setSekretarisName] = useState(settings.sekretarisName || '');
+  const [bendaharaName, setBendaharaName] = useState(settings.bendaharaName || '');
+  const [anggotaPengurusName, setAnggotaPengurusName] = useState(
+    settings.anggotaPengurusName || ''
+  );
   const [pengawasName, setPengawasName] = useState(settings.pengawasName || '');
+  const [anggotaPengawas1Name, setAnggotaPengawas1Name] = useState(
+    settings.anggotaPengawas1Name || ''
+  );
+  const [anggotaPengawas2Name, setAnggotaPengawas2Name] = useState(
+    settings.anggotaPengawas2Name || ''
+  );
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Admin-only portal login credentials state
   const [portalUserId, setPortalUserId] = useState('');
@@ -53,6 +70,12 @@ export function ProfileSettingsView({
   const [adminNotice, setAdminNotice] = useState<string | null>(null);
   const [adminError, setAdminError] = useState<string | null>(null);
 
+  // Admin-only JSON Backup & Restore state
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+
   useEffect(() => {
     setName(settings.name);
     setLegalNumber(settings.legalNumber || '');
@@ -60,8 +83,13 @@ export function ProfileSettingsView({
     setPhone(settings.phone || '');
     setEmail(settings.email || '');
     setKetuaName(settings.ketuaName || '');
+    setKetua2Name(settings.ketua2Name || '');
     setSekretarisName(settings.sekretarisName || '');
+    setBendaharaName(settings.bendaharaName || '');
+    setAnggotaPengurusName(settings.anggotaPengurusName || '');
     setPengawasName(settings.pengawasName || '');
+    setAnggotaPengawas1Name(settings.anggotaPengawas1Name || '');
+    setAnggotaPengawas2Name(settings.anggotaPengawas2Name || '');
   }, [settings]);
 
   useEffect(() => {
@@ -100,6 +128,7 @@ export function ProfileSettingsView({
     e.preventDefault();
     setSaving(true);
     setSavedNotice(false);
+    setSaveError(null);
     try {
       const updated = await saveCooperativeSettings(uid, {
         id: settings.id,
@@ -110,12 +139,19 @@ export function ProfileSettingsView({
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         ketuaName: ketuaName.trim() || undefined,
+        ketua2Name: ketua2Name.trim() || undefined,
         sekretarisName: sekretarisName.trim() || undefined,
+        bendaharaName: bendaharaName.trim() || undefined,
+        anggotaPengurusName: anggotaPengurusName.trim() || undefined,
         pengawasName: pengawasName.trim() || undefined,
+        anggotaPengawas1Name: anggotaPengawas1Name.trim() || undefined,
+        anggotaPengawas2Name: anggotaPengawas2Name.trim() || undefined,
       });
       onUpdated(updated);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Gagal menyimpan profil koperasi.');
     } finally {
       setSaving(false);
     }
@@ -236,6 +272,68 @@ export function ProfileSettingsView({
     }
   };
 
+  const handleExportBackup = async () => {
+    setBackupError(null);
+    setBackupNotice(null);
+    setBackupBusy(true);
+    try {
+      const data = await exportPortalBackup();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kksu-pacitan-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setBackupNotice('File cadangan data (JSON) berhasil diunduh.');
+      setTimeout(() => setBackupNotice(null), 5000);
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : 'Gagal mengunduh cadangan data.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBackupError(null);
+    setBackupNotice(null);
+    setBackupBusy(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object') {
+        throw new Error('Isi file JSON tidak valid.');
+      }
+      const res = await importPortalBackup(parsed);
+      if (res.settings && parsed.settings && typeof parsed.settings === 'object') {
+        const s = parsed.settings as Partial<CooperativeSettings>;
+        onUpdated({
+          ...DEFAULT_SETTINGS,
+          ...s,
+          id: s.id || settings.id,
+          name: s.name || settings.name,
+          address: s.address || settings.address,
+          ownerId: s.ownerId || uid,
+        });
+      }
+      setBackupNotice(
+        `Berhasil memulihkan ${res.records} data arsip${res.attachments ? `, ${res.attachments} lampiran rapat` : ''}${res.settings ? ', dan profil koperasi' : ''} ke database.`
+      );
+    } catch (err) {
+      setBackupError(
+        err instanceof Error ? err.message : 'Gagal membaca atau mengimpor file JSON cadangan.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const previewSettings: CooperativeSettings = {
     ...settings,
     name,
@@ -244,8 +342,13 @@ export function ProfileSettingsView({
     phone,
     email,
     ketuaName,
+    ketua2Name,
     sekretarisName,
+    bendaharaName,
+    anggotaPengurusName,
     pengawasName,
+    anggotaPengawas1Name,
+    anggotaPengawas2Name,
   };
 
   return (
@@ -337,44 +440,120 @@ export function ProfileSettingsView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Ketua Pengurus
-            </label>
-            <input
-              type="text"
-              maxLength={120}
-              value={ketuaName}
-              onChange={(e) => setKetuaName(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Sekretaris
-            </label>
-            <input
-              type="text"
-              maxLength={120}
-              value={sekretarisName}
-              onChange={(e) => setSekretarisName(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Ketua Pengawas
-            </label>
-            <input
-              type="text"
-              maxLength={120}
-              value={pengawasName}
-              onChange={(e) => setPengawasName(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
-            />
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <p className="text-xs font-semibold text-slate-800">Susunan Pengurus</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Ketua Pengurus
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={ketuaName}
+                onChange={(e) => setKetuaName(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Ketua 2
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={ketua2Name}
+                onChange={(e) => setKetua2Name(e.target.value)}
+                placeholder="Nama Ketua 2"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Sekretaris
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={sekretarisName}
+                onChange={(e) => setSekretarisName(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Bendahara
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={bendaharaName}
+                onChange={(e) => setBendaharaName(e.target.value)}
+                placeholder="Nama Bendahara"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Anggota Pengurus
+              </label>
+              <input
+                type="text"
+                maxLength={160}
+                value={anggotaPengurusName}
+                onChange={(e) => setAnggotaPengurusName(e.target.value)}
+                placeholder="Nama Anggota Pengurus"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
           </div>
         </div>
+
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <p className="text-xs font-semibold text-slate-800">Susunan Pengawas</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Ketua Pengawas
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={pengawasName}
+                onChange={(e) => setPengawasName(e.target.value)}
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Anggota Pengawas 1
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={anggotaPengawas1Name}
+                onChange={(e) => setAnggotaPengawas1Name(e.target.value)}
+                placeholder="Nama Anggota Pengawas 1"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Anggota Pengawas 2
+              </label>
+              <input
+                type="text"
+                maxLength={120}
+                value={anggotaPengawas2Name}
+                onChange={(e) => setAnggotaPengawas2Name(e.target.value)}
+                placeholder="Nama Anggota Pengawas 2"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-700"
+              />
+            </div>
+          </div>
+        </div>
+
+        {saveError && <p className="text-xs text-red-600 font-medium">{saveError}</p>}
 
         <div className="flex items-center justify-between pt-3 border-t border-slate-200">
           <div className="text-xs text-emerald-700 font-medium">
@@ -619,6 +798,56 @@ export function ProfileSettingsView({
               </>
             )}
           </form>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="pb-3 border-b border-slate-100">
+              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                <Database className="w-4 h-4 text-emerald-800" />
+                <span>Cadangkan & Pulihkan Data Koperasi (Khusus Admin)</span>
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                Unduh cadangan seluruh data aplikasi (surat, notulen, jadwal, catatan, dan dokumen 1–13) dalam format JSON, atau unggah file cadangan lama (<span className="font-mono-tabular">.portal-data.json</span> / file backup JSON) untuk memulihkan data ke Supabase.
+              </p>
+            </div>
+
+            <input
+              ref={backupInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportBackupFile}
+              className="hidden"
+            />
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={handleExportBackup}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-800" />
+                <span>Unduh Backup Data (JSON)</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => backupInputRef.current?.click()}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B4F3B] hover:bg-[#083B2C] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{backupBusy ? 'Memproses...' : 'Impor / Pulihkan File JSON'}</span>
+              </button>
+            </div>
+
+            {backupError && <p className="text-xs text-red-600 font-medium">{backupError}</p>}
+            {backupNotice && (
+              <p className="text-xs text-emerald-700 font-medium inline-flex items-center gap-1.5">
+                <Check className="w-4 h-4 shrink-0" />
+                <span>{backupNotice}</span>
+              </p>
+            )}
+          </div>
         </>
       )}
     </div>

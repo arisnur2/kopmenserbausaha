@@ -369,12 +369,25 @@ export async function saveCooperativeSettings(
   const id = settings.id || 'default_pacitan';
   const docOwner = settings.ownerId || uid;
   const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+  const cleanOpt = (val?: string, maxLen = 120) =>
+    val?.trim() ? clampStr(val.trim(), maxLen) : undefined;
   const body: CooperativeSettings = {
     ...settings,
     id,
     ownerId: docOwner,
     name: clampStr(settings.name, 160),
+    legalNumber: cleanOpt(settings.legalNumber, 120),
     address: clampStr(settings.address, 250),
+    phone: cleanOpt(settings.phone, 50),
+    email: cleanOpt(settings.email, 120),
+    ketuaName: cleanOpt(settings.ketuaName, 120),
+    ketua2Name: cleanOpt(settings.ketua2Name, 120),
+    sekretarisName: cleanOpt(settings.sekretarisName, 120),
+    bendaharaName: cleanOpt(settings.bendaharaName, 120),
+    anggotaPengurusName: cleanOpt(settings.anggotaPengurusName, 160),
+    pengawasName: cleanOpt(settings.pengawasName, 120),
+    anggotaPengawas1Name: cleanOpt(settings.anggotaPengawas1Name, 120),
+    anggotaPengawas2Name: cleanOpt(settings.anggotaPengawas2Name, 120),
   };
   const res = await fetch('/api/portal/settings', {
     method: 'PUT',
@@ -770,3 +783,34 @@ export async function seedSampleCooperativeData(uid: string): Promise<void> {
   if (!res.ok) throw new Error(await parseApiError(res, 'Gagal mengisi contoh data koperasi.'));
   await ensurePortalDataLoaded(true);
 }
+
+export async function exportPortalBackup(): Promise<Record<string, unknown>> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/portal/data', { headers });
+  if (!res.ok) throw new Error(await parseApiError(res, 'Gagal mengunduh cadangan data.'));
+  return (await res.json()) as Record<string, unknown>;
+}
+
+export async function importPortalBackup(payload: Record<string, unknown>): Promise<{
+  settings: boolean;
+  records: number;
+  attachments: number;
+}> {
+  const headers = await getAuthHeaders({ 'Content-Type': 'application/json' });
+  const res = await fetch('/api/portal/import', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await parseApiError(res, 'Gagal memulihkan cadangan data.'));
+  const json = (await res.json()) as {
+    imported: { settings: boolean; records: number; attachments: number };
+  };
+  const loaded = await ensurePortalDataLoaded(true);
+  return {
+    settings: json.imported?.settings ?? Boolean(loaded.settings),
+    records: json.imported?.records ?? 0,
+    attachments: json.imported?.attachments ?? 0,
+  };
+}
+
