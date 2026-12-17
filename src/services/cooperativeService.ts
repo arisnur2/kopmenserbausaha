@@ -32,12 +32,23 @@ let portalCache: PortalStoreShape = {
 let portalLoadedForToken: string | null = null;
 let portalFetchPromise: Promise<PortalStoreShape> | null = null;
 
+const settingsListeners = new Set<(settings: CooperativeSettings) => void>();
 const mailListeners = new Set<(items: MailAgendaItem[]) => void>();
 const minutesListeners = new Set<(items: MeetingMinutesItem[]) => void>();
 const scheduleListeners = new Set<(items: MeetingScheduleItem[]) => void>();
 const noteListeners = new Set<(items: SpecialNoteItem[]) => void>();
 const docListeners = new Set<(items: CooperativeDocumentItem[]) => void>();
 const attachmentListeners = new Map<string, Set<(items: MeetingAttachmentItem[]) => void>>();
+
+let lastSnapshotHashes = {
+  settings: '',
+  mail: '',
+  minutes: '',
+  schedules: '',
+  notes: '',
+  docs: '',
+  attachments: new Map<string, string>(),
+};
 
 export function resetPortalDataCache(): void {
   portalCache = {
@@ -51,6 +62,15 @@ export function resetPortalDataCache(): void {
   };
   portalLoadedForToken = null;
   portalFetchPromise = null;
+  lastSnapshotHashes = {
+    settings: '',
+    mail: '',
+    minutes: '',
+    schedules: '',
+    notes: '',
+    docs: '',
+    attachments: new Map<string, string>(),
+  };
 }
 
 function sortMail(rows: MailAgendaItem[]) {
@@ -74,21 +94,58 @@ function sortDocs(rows: CooperativeDocumentItem[]) {
   });
 }
 
-function notifyPortalListeners() {
+function notifyPortalListeners(forceAll = false) {
+  if (portalCache.settings) {
+    const settingsHash = JSON.stringify(portalCache.settings);
+    if (forceAll || settingsHash !== lastSnapshotHashes.settings) {
+      lastSnapshotHashes.settings = settingsHash;
+      const nextSettings = portalCache.settings;
+      settingsListeners.forEach((cb) => cb(nextSettings));
+    }
+  }
+
   const mails = sortMail(Object.values(portalCache.mail_agenda));
-  mailListeners.forEach((cb) => cb(mails));
+  const mailHash = JSON.stringify(mails);
+  if (forceAll || mailHash !== lastSnapshotHashes.mail) {
+    lastSnapshotHashes.mail = mailHash;
+    mailListeners.forEach((cb) => cb(mails));
+  }
+
   const mins = sortMinutes(Object.values(portalCache.meeting_minutes));
-  minutesListeners.forEach((cb) => cb(mins));
+  const minHash = JSON.stringify(mins);
+  if (forceAll || minHash !== lastSnapshotHashes.minutes) {
+    lastSnapshotHashes.minutes = minHash;
+    minutesListeners.forEach((cb) => cb(mins));
+  }
+
   const schs = sortSchedules(Object.values(portalCache.meeting_schedules));
-  scheduleListeners.forEach((cb) => cb(schs));
+  const schHash = JSON.stringify(schs);
+  if (forceAll || schHash !== lastSnapshotHashes.schedules) {
+    lastSnapshotHashes.schedules = schHash;
+    scheduleListeners.forEach((cb) => cb(schs));
+  }
+
   const notes = sortNotes(Object.values(portalCache.special_notes));
-  noteListeners.forEach((cb) => cb(notes));
+  const noteHash = JSON.stringify(notes);
+  if (forceAll || noteHash !== lastSnapshotHashes.notes) {
+    lastSnapshotHashes.notes = noteHash;
+    noteListeners.forEach((cb) => cb(notes));
+  }
+
   const docs = sortDocs(Object.values(portalCache.cooperative_documents));
-  docListeners.forEach((cb) => cb(docs));
+  const docHash = JSON.stringify(docs);
+  if (forceAll || docHash !== lastSnapshotHashes.docs) {
+    lastSnapshotHashes.docs = docHash;
+    docListeners.forEach((cb) => cb(docs));
+  }
 
   attachmentListeners.forEach((cbs, meetingId) => {
     const list = Object.values(portalCache.attachments[meetingId] || {});
-    cbs.forEach((cb) => cb(list));
+    const attHash = JSON.stringify(list);
+    if (forceAll || attHash !== lastSnapshotHashes.attachments.get(meetingId)) {
+      lastSnapshotHashes.attachments.set(meetingId, attHash);
+      cbs.forEach((cb) => cb(list));
+    }
   });
 }
 
@@ -105,16 +162,34 @@ async function parseApiError(res: Response, fallback: string): Promise<string> {
   return `${fallback} (HTTP ${res.status})`;
 }
 
-async function ensurePortalDataLoaded(force = false): Promise<PortalStoreShape> {
-  const session = getPortalSession();
-  if (!session) return portalCache;
-  if (!force && portalLoadedForToken === session.token) return portalCache;
-  if (portalFetchPromise) return portalFetchPromise;
+let lastSyncCompletedAt = 0;
 
+async function fetchPortalStore(
+  force = false
+): Promise<{ store: PortalStoreShape; ok: boolean; unauthorized?: boolean }> {
+  const session = getPortalSession();
+  if (!session) return { store: portalCache, ok: false };
+  if (!force && portalLoadedForToken === session.token) {
+    return { store: portalCache, ok: true };
+  }
+  if (portalFetchPromise) {
+    const store = await portalFetchPromise;
+    return { store, ok: true };
+  }
+
+  let ok = false;
+  let unauthorized = false;
   portalFetchPromise = (async () => {
     try {
       const headers = await getAuthHeaders();
-      const res = await fetch('/api/portal/data', { headers });
+      const res = await fetch('/api/portal/data', {
+        headers,
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        unauthorized = true;
+        return portalCache;
+      }
       if (res.ok) {
         const json = (await res.json()) as Partial<PortalStoreShape>;
         portalCache = {
@@ -127,15 +202,78 @@ async function ensurePortalDataLoaded(force = false): Promise<PortalStoreShape> 
           attachments: json.attachments || {},
         };
         portalLoadedForToken = session.token;
+        lastSyncCompletedAt = Date.now();
+        ok = true;
         notifyPortalListeners();
       }
+    } catch {
+      ok = false;
     } finally {
       portalFetchPromise = null;
     }
     return portalCache;
   })();
 
-  return portalFetchPromise;
+  const store = await portalFetchPromise;
+  return { store, ok, unauthorized };
+}
+
+async function ensurePortalDataLoaded(force = false): Promise<PortalStoreShape> {
+  const { store } = await fetchPortalStore(force);
+  return store;
+}
+
+export async function syncPortalDataNow(): Promise<{ ok: boolean; unauthorized?: boolean }> {
+  const { ok, unauthorized } = await fetchPortalStore(true);
+  return { ok, unauthorized };
+}
+
+export function startPortalAutoSync(options?: {
+  intervalMs?: number;
+  onUnauthorized?: () => void;
+}): () => void {
+  const intervalMs = Math.max(10_000, options?.intervalMs ?? 20_000);
+  let disposed = false;
+
+  const triggerSync = async (minCooldownMs: number) => {
+    if (disposed) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (Date.now() - lastSyncCompletedAt < minCooldownMs) return;
+
+    const res = await syncPortalDataNow();
+    if (!disposed && res.unauthorized) {
+      options?.onUnauthorized?.();
+    }
+  };
+
+  const timerId = window.setInterval(() => {
+    void triggerSync(Math.floor(intervalMs * 0.75));
+  }, intervalMs);
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      void triggerSync(3_000);
+    }
+  };
+  const handleFocus = () => {
+    void triggerSync(3_000);
+  };
+  const handleOnline = () => {
+    void triggerSync(1_000);
+  };
+
+  document.addEventListener('visibilitychange', handleVisibility);
+  window.addEventListener('focus', handleFocus);
+  window.addEventListener('online', handleOnline);
+
+  return () => {
+    disposed = true;
+    window.clearInterval(timerId);
+    document.removeEventListener('visibilitychange', handleVisibility);
+    window.removeEventListener('focus', handleFocus);
+    window.removeEventListener('online', handleOnline);
+  };
 }
 
 export const DEFAULT_SETTINGS: CooperativeSettings = {
@@ -353,6 +491,18 @@ export function subscribeMeetingAttachments(
   };
 }
 
+export function subscribeCooperativeSettings(
+  uid: string,
+  onData: (settings: CooperativeSettings) => void
+) {
+  settingsListeners.add(onData);
+  onData(portalCache.settings || { ...DEFAULT_SETTINGS, id: 'default_pacitan', ownerId: uid });
+  ensurePortalDataLoaded();
+  return () => {
+    settingsListeners.delete(onData);
+  };
+}
+
 export async function loadCooperativeSettings(
   uid: string,
   _isAdmin: boolean
@@ -397,6 +547,7 @@ export async function saveCooperativeSettings(
   if (!res.ok) throw new Error(await parseApiError(res, 'Gagal menyimpan profil koperasi.'));
   const saved = (await res.json()) as CooperativeSettings;
   portalCache.settings = saved;
+  notifyPortalListeners();
   return saved;
 }
 

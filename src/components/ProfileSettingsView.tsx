@@ -47,6 +47,7 @@ export function ProfileSettingsView({
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [profileDirty, setProfileDirty] = useState(false);
 
   // Admin-only portal login credentials state
   const [portalUserId, setPortalUserId] = useState('');
@@ -77,6 +78,7 @@ export function ProfileSettingsView({
   const [backupError, setBackupError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (profileDirty) return;
     setName(settings.name);
     setLegalNumber(settings.legalNumber || '');
     setAddress(settings.address);
@@ -90,7 +92,7 @@ export function ProfileSettingsView({
     setPengawasName(settings.pengawasName || '');
     setAnggotaPengawas1Name(settings.anggotaPengawas1Name || '');
     setAnggotaPengawas2Name(settings.anggotaPengawas2Name || '');
-  }, [settings]);
+  }, [settings, profileDirty]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -148,6 +150,7 @@ export function ProfileSettingsView({
         anggotaPengawas2Name: anggotaPengawas2Name.trim() || undefined,
       });
       onUpdated(updated);
+      setProfileDirty(false);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
     } catch (err) {
@@ -364,6 +367,7 @@ export function ProfileSettingsView({
 
       <form
         onSubmit={handleSave}
+        onChangeCapture={() => setProfileDirty(true)}
         className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
       >
         <h2 className="text-base font-semibold text-slate-900">

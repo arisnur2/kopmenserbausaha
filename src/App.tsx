@@ -20,6 +20,7 @@ import {
   Menu,
   Plus,
   Presentation,
+  RefreshCw,
   Scale,
   StickyNote,
   UserCheck,
@@ -41,13 +42,15 @@ import {
 } from './types';
 import {
   DEFAULT_SETTINGS,
-  loadCooperativeSettings,
   resetPortalDataCache,
+  startPortalAutoSync,
   subscribeCooperativeDocuments,
+  subscribeCooperativeSettings,
   subscribeMailAgenda,
   subscribeMeetingMinutes,
   subscribeMeetingSchedules,
   subscribeSpecialNotes,
+  syncPortalDataNow,
 } from './services/cooperativeService';
 import { PortalSessionInfo, setPortalSession } from './services/portalSession';
 import { CooperativeLogo } from './components/CooperativeLogo';
@@ -213,6 +216,8 @@ function WorkspaceApp() {
   const [openCreateNote, setOpenCreateNote] = useState(false);
   const [openCreateDoc, setOpenCreateDoc] = useState(false);
   const [selectedMinutesId, setSelectedMinutesId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState(false);
 
   // Prefill from Schedule -> Convert to Minutes
   const [prefillMinutes, setPrefillMinutes] = useState<{
@@ -234,22 +239,29 @@ function WorkspaceApp() {
   useEffect(() => {
     if (!uid || !sessionToken) return;
 
-    loadCooperativeSettings(uid, isAdmin).then((loaded) => {
-      setSettings(loaded);
-    });
-
+    const unsubSettings = subscribeCooperativeSettings(uid, setSettings);
     const unsubMail = subscribeMailAgenda(uid, isAdmin, setMailItems);
     const unsubMinutes = subscribeMeetingMinutes(uid, isAdmin, setMinutesItems);
     const unsubSchedules = subscribeMeetingSchedules(uid, isAdmin, setScheduleItems);
     const unsubNotes = subscribeSpecialNotes(uid, isAdmin, setSpecialNoteItems);
     const unsubDocs = subscribeCooperativeDocuments(uid, isAdmin, setDocItems);
+    const stopAutoSync = startPortalAutoSync({
+      intervalMs: 20_000,
+      onUnauthorized: () => {
+        resetPortalDataCache();
+        setPortalSession(null);
+        setSession(null);
+      },
+    });
 
     return () => {
+      unsubSettings();
       unsubMail();
       unsubMinutes();
       unsubSchedules();
       unsubNotes();
       unsubDocs();
+      stopAutoSync();
     };
   }, [uid, isAdmin, sessionToken]);
 
@@ -585,16 +597,47 @@ function WorkspaceApp() {
             </div>
           </div>
 
-          {activeSection !== 'profil' && (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleHeaderPrimaryAction}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B4F3B] hover:bg-[#083B2C] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={syncing}
+              onClick={async () => {
+                setSyncing(true);
+                setSyncFeedback(false);
+                try {
+                  const res = await syncPortalDataNow();
+                  if (res.unauthorized) {
+                    handleSignOut();
+                    return;
+                  }
+                  if (res.ok) {
+                    setSyncFeedback(true);
+                    setTimeout(() => setSyncFeedback(false), 2000);
+                  }
+                } finally {
+                  setSyncing(false);
+                }
+              }}
+              title="Sinkronkan data terbaru dari server"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{headerCtaLabel}</span>
+              <RefreshCw className={`w-3.5 h-3.5 text-emerald-800 ${syncing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">
+                {syncing ? 'Menyinkronkan...' : syncFeedback ? 'Tersinkron' : 'Sinkronkan'}
+              </span>
             </button>
-          )}
+
+            {activeSection !== 'profil' && (
+              <button
+                type="button"
+                onClick={handleHeaderPrimaryAction}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B4F3B] hover:bg-[#083B2C] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{headerCtaLabel}</span>
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Viewport Container */}
