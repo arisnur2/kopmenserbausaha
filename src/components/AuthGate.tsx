@@ -1,17 +1,25 @@
 import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   Calendar,
+  Check,
+  Copy,
+  Download,
   Eye,
   EyeOff,
   FileText,
   KeyRound,
   Lock,
   LogIn,
+  QrCode,
   ShieldCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { PortalSessionInfo, setPortalSession } from '../services/portalSession';
 import { CooperativeLogo } from './CooperativeLogo';
+
+const PORTAL_PUBLIC_URL = 'https://kopmenserbausaha.pasa.workers.dev/';
 
 interface AuthGateProps {
   onPortalSignedIn: (session: PortalSessionInfo) => void;
@@ -40,6 +48,88 @@ export function AuthGate({ onPortalSignedIn }: AuthGateProps) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [backendStatusError, setBackendStatusError] = useState<string | null>(null);
+
+  // Front-page QR code state
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [qrZoomOpen, setQrZoomOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    QRCode.toDataURL(PORTAL_PUBLIC_URL, {
+      width: 512,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#0B2E24',
+        light: '#FFFFFF',
+      },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        // ignore QR generation failure
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(PORTAL_PUBLIC_URL);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // clipboard unavailable
+    }
+  };
+
+  const handleDownloadQr = () => {
+    if (!qrDataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      const width = 640;
+      const height = 780;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = '#0B4F3B';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(20, 20, width - 40, height - 40);
+
+      ctx.fillStyle = '#0B4F3B';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KOPERASI KONSUMEN', width / 2, 76);
+      ctx.fillText('SERBA USAHA PACITAN', width / 2, 110);
+
+      ctx.drawImage(img, 80, 140, 480, 480);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 18px sans-serif';
+      ctx.fillText('Pindai untuk membuka tampilan awal aplikasi', width / 2, 668);
+
+      ctx.fillStyle = '#0B4F3B';
+      ctx.font = '500 19px monospace';
+      ctx.fillText(PORTAL_PUBLIC_URL, width / 2, 706);
+
+      const link = document.createElement('a');
+      link.href = canvas.toDataURL('image/png');
+      link.download = 'qr-kksu-pacitan.png';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+    img.src = qrDataUrl;
+  };
 
   useEffect(() => {
     let active = true;
@@ -485,7 +575,68 @@ export function AuthGate({ onPortalSignedIn }: AuthGateProps) {
             </p>
           </div>
 
-          <div className="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-slate-200">
+          {/* Front-page QR Code Card */}
+          <div className="mt-4 bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center gap-4">
+            <button
+              type="button"
+              onClick={() => qrDataUrl && setQrZoomOpen(true)}
+              title="Klik untuk memperbesar kode QR"
+              className="shrink-0 w-24 h-24 rounded-xl border border-slate-200 bg-white p-1.5 flex items-center justify-center hover:border-emerald-700 transition-colors cursor-pointer"
+            >
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`Kode QR untuk ${PORTAL_PUBLIC_URL}`}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <QrCode className="w-8 h-8 text-slate-300" />
+              )}
+            </button>
+
+            <div className="flex-1 min-w-0 text-center sm:text-left">
+              <p className="text-xs font-bold text-slate-900 flex items-center justify-center sm:justify-start gap-1.5">
+                <QrCode className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
+                <span>QR Code Akses Cepat</span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500 leading-relaxed">
+                Pindai dengan kamera HP untuk langsung membuka tampilan awal portal ini:
+              </p>
+              <p className="mt-1 text-[11px] font-mono-tabular text-emerald-800 font-medium break-all">
+                {PORTAL_PUBLIC_URL}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                >
+                  {linkCopied ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-700" />
+                      <span>Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Salin Link</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadQr}
+                  disabled={!qrDataUrl}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-white bg-[#0B4F3B] hover:bg-[#083B2C] disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Unduh QR</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-slate-200">
             <div>
               <div className="flex items-center gap-2 text-slate-900 font-semibold text-xs">
                 <FileText className="w-4 h-4 text-emerald-800 shrink-0" />
@@ -539,6 +690,71 @@ export function AuthGate({ onPortalSignedIn }: AuthGateProps) {
           </p>
         </div>
       </div>
+
+      {/* Enlarged QR Modal */}
+      {qrZoomOpen && qrDataUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/65 flex items-center justify-center p-4"
+          onClick={() => setQrZoomOpen(false)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 text-center shadow-xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setQrZoomOpen(false)}
+              aria-label="Tutup tampilan kode QR"
+              className="absolute top-3 right-3 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <p className="text-sm font-bold text-slate-900">
+              Kode QR Portal KKSU Pacitan
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Arahkan kamera HP untuk membuka aplikasi
+            </p>
+            <div className="mt-4 mx-auto w-60 h-60 p-2 border border-slate-200 rounded-xl bg-white">
+              <img
+                src={qrDataUrl}
+                alt={`Kode QR untuk ${PORTAL_PUBLIC_URL}`}
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <p className="mt-3 text-xs font-mono-tabular text-emerald-800 font-medium break-all">
+              {PORTAL_PUBLIC_URL}
+            </p>
+            <div className="mt-4 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+              >
+                {linkCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Salin Link</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadQr}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0B4F3B] hover:bg-[#083B2C] rounded-lg transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Unduh QR</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
