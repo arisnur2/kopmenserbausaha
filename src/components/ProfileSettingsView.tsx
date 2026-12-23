@@ -810,7 +810,7 @@ export function ProfileSettingsView({
                 <span>Cadangkan & Pulihkan Data Koperasi (Khusus Admin)</span>
               </h2>
               <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                Unduh cadangan seluruh data aplikasi (surat, notulen, jadwal, catatan, dan dokumen 1–13) dalam format JSON, atau unggah file cadangan lama (<span className="font-mono-tabular">.portal-data.json</span> / file backup JSON) untuk memulihkan data ke Supabase.
+                Unduh cadangan seluruh data aplikasi (surat, notulen, jadwal, catatan, dan dokumen 1–14) dalam format JSON, atau unggah file cadangan lama (<span className="font-mono-tabular">.portal-data.json</span> / file backup JSON) untuk memulihkan data ke Supabase.
               </p>
             </div>
 

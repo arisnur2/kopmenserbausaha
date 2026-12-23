@@ -187,6 +187,7 @@ const CATEGORY_DESCRIPTIONS: Record<CooperativeDocCategory, string> = {
   'Peraturan Khusus': 'Kumpulan Peraturan Khusus Pengurus, Ketentuan Usaha, dan Kebijakan Internal Koperasi.',
   SOP: 'Standar Operasional Prosedur layanan simpan pinjam, pertokoan, keuangan, dan administrasi.',
   SK: 'Surat Keputusan Pengurus, Pengawas, penetapan panitia, dan pengangkatan karyawan.',
+  Tupoksi: 'Dokumen Tugas Pokok dan Fungsi (Tupoksi) pengurus, pengawas, unit usaha, dan karyawan koperasi.',
   'Perjanjian Kerja': 'Kontrak kerja, kesepakatan kerja bersama, dan dokumen perjanjian kerja karyawan koperasi.',
   'Data Umum': 'Dokumen legalitas, perizinan, sertifikat, NIB, NPWP, dan arsip data umum koperasi (mendukung upload satuan, banyak berkas, maupun folder).',
   'Materi Presentasi': 'Bahan paparan rapat pengurus, sosialisasi anggota, presentasi RAT, dan pelatihan koperasi.',

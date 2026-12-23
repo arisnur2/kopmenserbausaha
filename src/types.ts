@@ -143,6 +143,7 @@ export type CooperativeDocCategory =
   | 'Peraturan Khusus'
   | 'SOP'
   | 'SK'
+  | 'Tupoksi'
   | 'Perjanjian Kerja'
   | 'Data Umum'
   | 'Materi Presentasi'
@@ -158,6 +159,7 @@ export const COOPERATIVE_DOC_CATEGORIES: CooperativeDocCategory[] = [
   'Peraturan Khusus',
   'SOP',
   'SK',
+  'Tupoksi',
   'Perjanjian Kerja',
   'Data Umum',
   'Materi Presentasi',
@@ -213,6 +215,7 @@ export type NavSection =
   | 'data_peraturan_khusus'
   | 'data_sop'
   | 'data_sk'
+  | 'data_tupoksi'
   | 'data_perjanjian_kerja'
   | 'data_umum'
   | 'data_materi_presentasi'

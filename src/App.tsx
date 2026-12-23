@@ -15,6 +15,7 @@ import {
   KeyRound,
   Landmark,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Mail,
   Menu,
@@ -81,6 +82,7 @@ type DataNavSection =
   | 'data_peraturan_khusus'
   | 'data_sop'
   | 'data_sk'
+  | 'data_tupoksi'
   | 'data_perjanjian_kerja'
   | 'data_umum'
   | 'data_materi_presentasi'
@@ -106,6 +108,7 @@ const DATA_NAV_ITEMS: {
   },
   { id: 'data_sop', label: 'SOP', category: 'SOP', icon: ClipboardList },
   { id: 'data_sk', label: 'SK', category: 'SK', icon: FileBadge },
+  { id: 'data_tupoksi', label: 'Tupoksi', category: 'Tupoksi', icon: ListChecks },
   {
     id: 'data_perjanjian_kerja',
     label: 'Perjanjian Kerja',
@@ -157,6 +160,7 @@ const DATA_CATEGORY_BY_SECTION: Record<DataNavSection, CooperativeDocCategory> =
   data_peraturan_khusus: 'Peraturan Khusus',
   data_sop: 'SOP',
   data_sk: 'SK',
+  data_tupoksi: 'Tupoksi',
   data_perjanjian_kerja: 'Perjanjian Kerja',
   data_umum: 'Data Umum',
   data_materi_presentasi: 'Materi Presentasi',
@@ -184,6 +188,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
   data_peraturan_khusus: 'Data Koperasi — Peraturan Khusus',
   data_sop: 'Data Koperasi — Standar Operasional Prosedur (SOP)',
   data_sk: 'Data Koperasi — Surat Keputusan (SK)',
+  data_tupoksi: 'Data Koperasi — Tugas Pokok dan Fungsi (Tupoksi)',
   data_perjanjian_kerja: 'Data Koperasi — Perjanjian Kerja',
   data_umum: 'Data Koperasi — Data Umum',
   data_materi_presentasi: 'Data Koperasi — Materi Presentasi',
